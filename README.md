@@ -18,6 +18,9 @@ omip.install("svgio")
 `mip.install("github:PyDevices/omnipython/lib/omip.py")` once to put it on the
 board. Plain `mip` can't choose a native file.
 
+See [svgio in the native module catalogue](https://pydevices.github.io/native-modules/#svgio)
+for the boards and platforms it has been tested on.
+
 ```python
 import svgio
 
