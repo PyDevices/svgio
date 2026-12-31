@@ -8,15 +8,15 @@ Parses a small heart icon with ``svgio.SvgDecoder``, draws its shape at
 without a screen. The same ``decode()`` call fills an RGB565 buffer for a
 display.
 
-Needs: a MicroPython firmware built with svgio (``--modules svgio`` or
-``all``). On CPython, omnipython-desktop's ``svgio`` gives the same API
-over resvg.
+Needs: a MicroPython firmware built with svgio, or ``svgio.mpy`` on a stock
+one. On CPython, omnipython-desktop's ``svgio`` gives the same API over
+resvg.
 
 Run it:
 
     mpremote run svgio_simpletest.py
 
-Tested on: the MicroPython unix port, built with ``--modules svgio``.
+Tested on: the MicroPython unix port, with svgio built in.
 """
 
 import svgio

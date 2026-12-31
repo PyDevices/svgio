@@ -8,7 +8,7 @@ more SVG than svgio does, to an RGBA PNG in references/. Run it again when a
 case or an SVG changes, and commit what it writes.
 
     pip install resvg-py pillow
-    python modules/svgio/tests/make_references.py
+    python tests/make_references.py
 """
 
 import io
