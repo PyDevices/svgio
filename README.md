@@ -378,6 +378,10 @@ Copy `natmod/svgio.mpy` onto the board as `/lib/svgio.mpy`.
 | `armv7emsp` | RP2350, STM32 | 49.9 KB |
 | `x64` | the unix port on a PC | 65.1 KB |
 
+The `armv7emsp` file needs hard-float firmware and refuses to import
+otherwise. Use RP2350 Arm firmware built from MicroPython commit
+`7dea2c1e` or later, or STM32 firmware built for a single-precision FPU.
+
 The build needs pyelftools and `ar` in the Python that Make runs, and that
 architecture's GCC on `PATH`: Espressif's `xtensa-esp-elf` for `xtensawin`,
 `riscv64-unknown-elf-gcc` with picolibc for `rv32imc`, and `arm-none-eabi-gcc`
