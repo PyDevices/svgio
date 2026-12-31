@@ -1,4 +1,5 @@
 {
+  "version": "0.2.0",
   "description": "SVG rendering to RGB565 and alpha as a native module for stock MicroPython",
   "stands_in_for": "svgio",
   "native_release": {

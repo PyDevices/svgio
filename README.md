@@ -1,31 +1,61 @@
-# svgio — SVG decode
+![A dial gauge with a coloured band and a needle, drawn by svgio](assets/gauge.png)
 
-`import svgio` draws an SVG at any size into an RGB565 buffer. One icon file
-gives you a sharp 24 px status icon and a 96 px button, and one gauge file
-fills any screen.
+# svgio
+
+svgio is the part of OmniPython that draws an SVG at any size into an RGB565
+buffer and an alpha mask, on MicroPython-compatible and CircuitPython-compatible
+boards. One icon file gives you a sharp 16 px status icon and a 96 px button,
+and one gauge file fills any screen.
+
+OmniPython firmware has svgio built in. On stock MicroPython 1.29:
+
+```python
+import omip
+omip.install("svgio")
+```
+
+`omip` installs the native `.mpy` that fits your board. Run
+`mip.install("github:PyDevices/omnipython/lib/omip.py")` once to put it on the
+board. Plain `mip` can't choose a native file.
 
 ```python
 import svgio
+
+heart = b"""<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+<path fill="#e0245e" d="M12 21 C5 15 2 11.5 2 8 A5 5 0 0 1 12 6
+ A5 5 0 0 1 22 8 C22 11.5 19 15 12 21 Z"/></svg>"""
+
 d = svgio.SvgDecoder()
-w, h = d.open("wifi.svg", width=48)                 # or bytes, or a stream
-
+w, h = d.open(heart, width=16)        # any size: the SVG is redrawn
 pixels, alpha = bytearray(w * h * 2), bytearray(w * h)
-d.decode(pixels, alpha)                             # colour and coverage
-
-d.decode(fb_buf, x=10, y=10, stride=480)            # blended over what fb_buf holds
-
-mask = bytearray(w * h)
-d.decode(None, mask)                                # the shape alone
-fb.blit_alpha(mask, 10, 10, w, h, 0xFFFF)           # filled with one colour
+d.decode(pixels, alpha)               # RGB565 colour and its coverage
+print(w, h, "middle pixel 0x%04x" % (pixels[272] | pixels[273] << 8))
+for y in range(0, h, 2):
+    print("".join(" .:#@"[a * 4 // 255] for a in alpha[y * w : (y + 1) * w]))
 ```
 
-The same code runs on every runtime. On MicroPython and CircuitPython it's
-this C module, on every port, and `--modules all` includes it (about 42 KB of
-flash on an ESP32-S3). On CPython, `svgio.py` in
-omnipython-desktop gives the same API over resvg, so `pip install resvg-py
-pillow` is all a desktop needs.
+```text
+16 16 middle pixel 0xe12b
+                
+  #@@@#  #@@@#  
+ :@@@@@@@@@@@@: 
+ .@@@@@@@@@@@@. 
+  .@@@@@@@@@@.  
+    :@@@@@@:    
+      :@@:      
+                
+```
 
-[`examples/svgio_simpletest.py`](examples/svgio_simpletest.py) draws an icon at two sizes and prints it as text.
+The picture at the top is [`tests/svg/gauge.svg`](tests/svg/gauge.svg) drawn
+400 pixels wide.
+
+[API](#api) · [Examples](examples/) · [Roadmap](ROADMAP.md)
+
+`decode()` can also blend over what a framebuffer holds, or give the shape
+alone as a mask for `FrameBuffer.blit_alpha`.
+[`examples/svgio_simpletest.py`](examples/svgio_simpletest.py) draws an icon
+at two sizes and prints it as text. On CPython, omnipython-desktop's `svgio`
+gives the same API over resvg.
 
 ## What it draws
 
@@ -308,7 +338,7 @@ it, and `register_lvgl_decoder()` does it by hand, after every `lv.deinit()`
 and `lv.init()` pair too. `lvgl_decoders()` lists LVGL's decoders in the
 order it asks them. Both names exist on every build; on one without `lvgl`
 the first raises `RuntimeError` and the second returns `()`. Why they are
-unconditional is in [jpegio's README](../jpegio/README.md#lvgl-image-decoder).
+unconditional is in [jpegio's README](https://github.com/PyDevices/omnipython-builds/blob/main/modules/jpegio/README.md#lvgl-image-decoder).
 
 ## How
 
@@ -321,43 +351,75 @@ local versions, so every port links it. The vendored copy, its commit and
 the changes made to it are in [`third_party/nanosvg/ORIGIN.txt`](third_party/nanosvg/ORIGIN.txt); its licence is
 in [`NOTICE`](NOTICE).
 
-## Native `.mpy`
+## A native .mpy for stock MicroPython
 
-svgio can also be built as a native `.mpy` (format 6.3) for stock MicroPython
-v1.29.0, without rebuilding firmware. It uses the shared [`natmod/`](../../natmod/README.md)
-kit and omits the LVGL decoder (`register_lvgl_decoder()` raises `RuntimeError`
-and `lvgl_decoders()` returns `()`). On native builds, all working memory and
-`Buffer` storage comes from the MicroPython GC heap (`_outside()` is `0`).
+[`natmod/`](natmod) builds `svgio.mpy` from this repository's C. It uses the
+[native module build kit](https://github.com/PyDevices/micropython-natmod),
+which the first build clones into `natmod/` (set `NATMOD_DIR` to use your own
+checkout). Point `MPY_DIR` at a checkout of the MicroPython release the board
+runs, with `mpy-cross` built, since a native file's format is tied to it:
 
 ```bash
-make -C modules/svgio/natmod MPY_DIR=/path/to/micropython ARCH=x64
+git clone --branch v1.29.0 https://github.com/micropython/micropython
+make -C micropython/mpy-cross
+make -C natmod MPY_DIR="$PWD/micropython" ARCH=xtensawin
 ```
 
-| `ARCH` | Chips | Size (bytes) | Toolchain |
-|---|---|---|---|
-| `x64` | Linux/macOS x86-64 unix port | 64863 | host `gcc` |
-| `xtensawin` | ESP32, ESP32-S2, ESP32-S3 | 54336 | `xtensa-esp-elf-gcc` |
-| `rv32imc` | ESP32-C3, ESP32-C6, RP2350 (RISC-V) | 77093 | `riscv64-unknown-elf-gcc` |
-| `armv6m` | RP2040 | 63111 | `arm-none-eabi-gcc` |
-| `armv7emsp` | STM32F4/F7/H7, nRF52, RP2350 (Arm) | 49609 | `arm-none-eabi-gcc` |
+Copy `natmod/svgio.mpy` onto the board as `/lib/svgio.mpy`.
 
-Install the file as `svgio.mpy` on `sys.path`. A package folder or `.py` file
-of the same name takes precedence over `.mpy`.
+| `ARCH` | Chips | Size |
+|---|---|---|
+| `xtensawin` | ESP32, ESP32-S3 | 54.5 KB |
+| `rv32imc` | ESP32-C3, ESP32-C6, ESP32-P4 | 77.4 KB |
+| `armv6m` | RP2040 | 64.5 KB |
+| `armv7emsp` | RP2350, STM32 | 49.9 KB |
+| `x64` | the unix port on a PC | 65.1 KB |
 
-When publishing a `svgio-vX.Y.Z` release for the native files, untick
-**Set as latest** so firmware releases remain the latest release.
+The build needs pyelftools and `ar` in the Python that Make runs, and that
+architecture's GCC on `PATH`: Espressif's `xtensa-esp-elf` for `xtensawin`,
+`riscv64-unknown-elf-gcc` with picolibc for `rv32imc`, and `arm-none-eabi-gcc`
+with newlib for `armv6m` and `armv7emsp`.
+
+The native file has no LVGL decoder: `register_lvgl_decoder()` raises
+`RuntimeError` and `lvgl_decoders()` returns `()`. Its working memory and
+every `Buffer` come from MicroPython's heap.
+
+On MicroPython a package folder, or a `.py`, wins over a `.mpy` of the same
+name in the same folder, so remove any other `svgio` from that folder.
+
+## Build it into firmware
+
+svgio is a MicroPython user C module, and this repository is its folder. Clone
+it, then name it in `USER_C_MODULES`:
+
+```bash
+make -C micropython/ports/unix submodules
+make -C micropython/ports/unix USER_C_MODULES="$PWD/svgio"
+```
+
+The ports that build with CMake, such as `rp2` and `esp32`, take the same
+setting:
+
+```bash
+make -C micropython/ports/rp2 submodules
+make -C micropython/ports/rp2 USER_C_MODULES="$PWD/svgio"
+```
+
+When `USER_C_MODULES` also names [omnipython-lvgl](https://github.com/PyDevices/omnipython-lvgl)'s
+`ports/micropython`, svgio builds its [LVGL image decoder](#lvgl-image-decoder)
+too. `SVGIO_LVGL=0` or `1` on the `make` command line overrides that.
 
 ## Tests
 
-[`tests/test_svgio.py`](tests/test_svgio.py) runs on any MicroPython and on CPython: sizes, sources,
-colour and alpha, placement, blending and the errors, then every SVG in
-[`tests/svg/`](tests/svg/) timed. [`tests/check_svgio_references.py`](tests/check_svgio_references.py) compares those renders on the
-PC with PNGs that resvg drew, which
+[`tests/test_svgio.py`](tests/test_svgio.py) runs on any MicroPython with svgio and on CPython: sizes,
+sources, colour and alpha, placement, blending and the errors, then every SVG
+in [`tests/svg/`](tests/svg/) timed. [`tests/check_svgio_references.py`](tests/check_svgio_references.py) compares those renders on
+the PC with PNGs that resvg drew, which
 [`tests/make_references.py`](tests/make_references.py) made.
 
 ```bash
-builds/unix/standard/micropython -X heapsize=32M modules/svgio/tests/test_svgio.py --out /tmp/svg
-python modules/svgio/tests/check_svgio_references.py /tmp/svg --sheet sheet.png
+micropython -X heapsize=32M tests/test_svgio.py --out /tmp/svg
+python tests/check_svgio_references.py /tmp/svg --sheet sheet.png
 ```
 
 [`tests/test_svgio_angle.py`](tests/test_svgio_angle.py) checks `angle=`: the box's size, the direction of
@@ -367,6 +429,11 @@ as vectors.
 
 ```bash
 mkdir -p /tmp/svgangle
-builds/unix/standard/micropython -X heapsize=32M modules/svgio/tests/test_svgio_angle.py --out /tmp/svgangle
-python modules/svgio/tests/check_svgio_angle.py /tmp/svgangle --sheet sheet.png
+micropython -X heapsize=32M tests/test_svgio_angle.py --out /tmp/svgangle
+python tests/check_svgio_angle.py /tmp/svgangle --sheet sheet.png
 ```
+
+[`tests/test_svgio_lvgl.py`](tests/test_svgio_lvgl.py) shows SVGs through `lv.image` on a build with
+LVGL, and prints `SKIP` on one without.
+
+OmniPython is made by [PyDevices](https://pydevices.com).

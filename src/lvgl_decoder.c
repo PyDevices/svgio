@@ -4,7 +4,7 @@
 // with LVGL's own vector graphics (LV_USE_SVG, ThorVG) left out of the build.
 //
 // Registration, and open() handing back one decoded draw buffer that LVGL's
-// image cache may keep, follow jpegio's decoder (modules/jpegio/src/
+// image cache may keep, follow jpegio's decoder (its src/
 // lvgl_decoder.c), which follows LVGL's lv_lodepng.c. The output is
 // LV_COLOR_FORMAT_RGB565A8: the colour plane, native-order RGB565, then the
 // alpha plane, a byte a pixel, so anti-aliased edges blend over what's behind.
