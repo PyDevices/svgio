@@ -9,6 +9,8 @@
 #undef mpy_init
 
 mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *args) {
+    // Validate the object representation before probing the float ABI.
+    mp_obj_t result = svgio_init_tables(self, n_args, n_kw, args);
     #if defined(__ARM_PCS_VFP) && defined(__ARM_FP) && (__ARM_FP & 0x4)
     const mp_float_t expected = 37.0f;
     mp_obj_t probe = mp_obj_new_float(expected);
@@ -20,7 +22,7 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *a
         mp_raise_msg(&mp_type_ImportError, "svgio.mpy armv7emsp needs hard-float MicroPython firmware");
     }
     #endif
-    return svgio_init_tables(self, n_args, n_kw, args);
+    return result;
 }
 
 int strcmp(const char *a, const char *b) {
