@@ -4,13 +4,8 @@
 // SPDX-License-Identifier: MIT
 
 #include "../src/mod_svgio.c"
-#define mpy_init svgio_init_tables
-#include "natmod_init.c"
-#undef mpy_init
 
-mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *args) {
-    // Validate the object representation before probing the float ABI.
-    mp_obj_t result = svgio_init_tables(self, n_args, n_kw, args);
+static const char *svgio_check_import(void) {
     #if defined(__ARM_PCS_VFP) && defined(__ARM_FP) && (__ARM_FP & 0x4)
     const mp_float_t expected = 37.0f;
     mp_obj_t probe = mp_obj_new_float(expected);
@@ -19,11 +14,14 @@ mp_obj_t mpy_init(mp_obj_fun_bc_t *self, size_t n_args, size_t n_kw, mp_obj_t *a
     if (mp_obj_get_type(probe) != &mp_type_float
         || mp_binary_op(MP_BINARY_OP_EQUAL, probe, MP_OBJ_NEW_SMALL_INT(37)) != mp_const_true
         || mp_obj_get_float(probe) != expected) {
-        mp_raise_msg(&mp_type_ImportError, "svgio.mpy armv7emsp needs hard-float MicroPython firmware");
+        return "svgio.mpy armv7emsp needs hard-float MicroPython firmware";
     }
     #endif
-    return result;
+    return NULL;
 }
+
+#define NATMOD_IMPORT_CHECK svgio_check_import
+#include "natmod_init.c"
 
 int strcmp(const char *a, const char *b) {
     while (*a && *a == *b) {
